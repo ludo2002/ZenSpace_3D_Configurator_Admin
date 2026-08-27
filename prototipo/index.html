@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ZenSpace Admin Panel — 3D Configurator</title>
+<script>
+  // Guard against stale bfcache-restored tabs after app updates
+  window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+</script>
+<style>
+  :root{
+    --bg:#f5f7fb; --panel:#ffffff; --panel2:#eef1f7; --panel3:#e4e9f2; --panel4:#edf1f8;
+    --border:#d8dee9; --border2:#c3cbd8;
+    --text:#1a2233; --muted:#5f6b80; --accent:#2563eb; --accent2:#1d4ed8;
+    --green:#0f9d6c; --red:#e5484d; --amber:#b45309; --cyan:#00d2ff;
+    --radius:10px; --shadow:0 10px 30px rgba(26,34,51,.12);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:var(--bg);color:var(--text);overflow:hidden;font-size:14px;
+  }
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:var(--text)}
+  input,select,textarea{font-family:inherit}
+  .hidden{display:none !important}
+
+  /* ===== App shell ===== */
+  #app{display:flex;flex-direction:column;height:100vh}
+  #topbar{
+    height:52px;background:var(--panel);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;gap:14px;padding:0 16px;flex-shrink:0;
+  }
+  #topbar .logo{font-weight:700;font-size:16px;letter-spacing:.3px}
+  #topbar .logo span{color:var(--accent)}
+  #breadcrumb{color:var(--muted);font-size:13px}
+  #topbar .spacer{flex:1}
+  
+  /* Mode Toggle Pills */
+  .modeToggleWrap{
+    display:flex;background:var(--panel2);border:1px solid var(--border);
+    border-radius:8px;padding:2px;gap:2px;
+  }
+  .modeBtn{
+    padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;
+    color:var(--muted);transition:.15s;
+  }
+  .modeBtn:hover{color:var(--text)}
+  .modeBtn.active{
+    background:var(--panel);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.08);
+  }
+
+  #backBtn{
+    padding:7px 14px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);
+  }
+  #backBtn:hover{background:var(--panel3)}
+
+  /* ===== Projects screen ===== */
+  #screenProjects{height:100%;overflow:auto;padding:26px}
+  .wrap{max-width:1180px;margin:0 auto}
+  h2{font-size:22px;margin-bottom:4px}
+  .sub{color:var(--muted);margin-bottom:22px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+  .card{
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    overflow:hidden;cursor:pointer;transition:.15s;display:flex;flex-direction:column;
+  }
+  .card:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:var(--shadow)}
+  .card .thumb{height:150px;background:radial-gradient(circle at 50% 40%,#e9eef7,#d6ddeb);position:relative}
+  .card .thumb canvas{width:100%;height:100%;display:block}
+  .card .meta{padding:12px 14px 6px;flex:1}
+  .card .meta .name{font-weight:600;margin-bottom:2px}
+  .card .meta .date{font-size:12px;color:var(--muted)}
+  .card .cardActions{display:flex;gap:6px;padding:0 14px 12px}
+  .card .cardActions .btn{flex:1}
+  .card .status{
+    position:absolute;top:10px;right:10px;font-size:11px;padding:3px 8px;border-radius:20px;
+    background:rgba(61,220,151,.15);color:var(--green);border:1px solid rgba(61,220,151,.3);
+  }
+  .newCard{
+    background:transparent;border:2px dashed var(--border2);border-radius:var(--radius);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    color:var(--muted);min-height:210px;cursor:pointer;transition:.15s;
+  }
+  .newCard:hover{border-color:var(--accent);color:var(--accent)}
+  .newCard .plus{font-size:34px;line-height:1}
+
+  /* ===== Modal ===== */
+  #modal{
+    position:fixed;inset:0;background:rgba(18,28,46,.4);z-index:50;
+    display:flex;align-items:center;justify-content:center;padding:20px;
+  }
+  .modalBox{
+    background:var(--panel);border:1px solid var(--border);border-radius:14px;
+    width:560px;max-width:100%;max-height:90vh;overflow:auto;box-shadow:var(--shadow);
+  }
+  .modalHead{padding:18px 20px;border-bottom:1px solid var(--border);font-weight:700;font-size:16px}
+  .modalBody{padding:20px}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px}
+  .field input[type=text],.field select,.field textarea{
+    width:100%;padding:10px 12px;border-radius:8px;background:var(--panel2);
+    border:1px solid var(--border2);color:var(--text);font-size:14px;
+  }
+  .field input:focus,.field select:focus{border-color:var(--accent);outline:none}
+  .dropzone{
+    border:2px dashed var(--border2);border-radius:10px;padding:26px;text-align:center;
+    color:var(--muted);cursor:pointer;transition:.15s;
+  }
+  .dropzone:hover,.dropzone.over{border-color:var(--accent);color:var(--accent)}
+  .dropzone small{display:block;margin-top:6px;font-size:12px}
+  .previewCanvas{width:100%;height:200px;border-radius:10px;background:#eef2f8;margin-top:12px;border:1px solid var(--border)}
+  .previewCanvas canvas{width:100%;height:100%}
+  .modalFoot{padding:16px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+  .btn{
+    padding:9px 16px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);
+    font-weight:600;font-size:13px;transition:.12s;
+  }
+  .btn:hover{background:var(--panel3)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#ffffff}
+  .btn.primary:hover{background:var(--accent2)}
+  .btn.small{padding:5px 9px;font-size:12px}
+  .btn.danger:hover{background:rgba(255,93,108,.15);border-color:var(--red);color:var(--red)}
+
+  /* ===== Editor ===== */
+  #screenEditor{display:flex;flex:1;overflow:hidden}
+  #viewport{position:relative;flex:1;min-width:0}
+  #threeCanvas{width:100%;height:100%;display:block;background:linear-gradient(#eef2f8,#d7deea)}
+  
+  /* Selection Active Floating Badge in Viewport */
+  #selectionBadge{
+    position:absolute;top:14px;left:14px;
+    background:rgba(255,255,255,.94);border:1.5px solid var(--accent);border-radius:8px;
+    padding:8px 14px;font-size:13px;font-weight:600;color:var(--text);
+    display:flex;align-items:center;gap:8px;box-shadow:var(--shadow);pointer-events:none;transition:.15s;
+  }
+  #selectionBadge .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+  
+  #hint{
+    position:absolute;bottom:14px;left:50%;transform:translateX(-50%);
+    background:rgba(255,255,255,.9);border:1px solid var(--border);border-radius:8px;
+    padding:7px 14px;font-size:12px;color:var(--muted);pointer-events:none;box-shadow:var(--shadow);
+  }
+  #sidebar{
+    width:440px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--border);
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  #sideTopPane{flex:0 0 48%;display:flex;flex-direction:column;overflow:hidden;border-bottom:3px solid var(--border)}
+  #sideSplitter{height:6px;background:var(--panel3);cursor:ns-resize;flex-shrink:0;transition:.1s}
+  #sideSplitter:hover{background:var(--accent)}
+  #sideBottomPane{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+  /* Outline tree & Properties sections */
+  .panel-title{
+    padding:10px 14px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);
+    display:flex;justify-content:space-between;align-items:center;flex-shrink:0;background:var(--panel2);border-bottom:1px solid var(--border);
+  }
+  #outlineContainer{flex:1;overflow:auto;padding:6px 8px}
+  #propertiesContainer{flex:1;overflow:auto}
+  
+  /* High-visibility active node */
+  .onode{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--muted);transition:.1s;border:1px solid transparent}
+  .onode:hover{background:var(--panel2);color:var(--text)}
+  .onode.selected{background:rgba(37,99,235,.18);color:var(--accent2);font-weight:700;border-color:rgba(37,99,235,.4);box-shadow:0 1px 4px rgba(37,99,235,.1)}
+  .onode.onode-root{position:sticky;top:-6px;z-index:2;background:var(--panel);border-bottom:1px solid var(--border);border-radius:6px 6px 0 0;margin-bottom:2px;font-weight:600;color:var(--text)}
+  .onode .caret{width:14px;text-align:center;color:var(--muted);user-select:none}
+  .onode .icon{font-size:12px}
+  .onode .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .onode .icount{margin-left:auto;font-size:11px;color:var(--accent)}
+  .child{margin-left:16px;border-left:1px solid var(--border)}
+
+  /* Node properties / empty state */
+  .empty{
+    padding:30px 20px;text-align:center;color:var(--muted);font-size:13px;
+  }
+  .empty .big{font-size:30px;margin-bottom:10px;opacity:.6}
+  #nodeProps{padding:14px}
+  .np-row{margin-bottom:12px}
+  .np-row label{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px}
+  .np-value{font-weight:600}
+  .attrList{margin-top:6px;display:flex;flex-direction:column;gap:8px}
+  .attr{
+    background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;transition:.15s;
+  }
+  .attr .top{display:flex;align-items:center;gap:6px;justify-content:space-between}
+  .attr .nm{font-weight:600;font-size:13px}
+  .attr .tp{font-size:11px;color:var(--accent);padding:2px 6px;border-radius:5px;background:rgba(79,140,255,.12);text-transform:uppercase;font-weight:600}
+  .attr .mini{font-size:11px;color:var(--muted);margin-top:3px}
+
+  /* Preset bar */
+  .presetBar{
+    background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px;margin-bottom:12px;
+  }
+  .presetTitle{font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:6px;letter-spacing:.4px}
+  .presetList{display:flex;flex-wrap:wrap;gap:6px}
+  .presetChip{
+    font-size:11px;padding:4px 8px;border-radius:6px;background:var(--panel);border:1px solid var(--border2);
+    cursor:pointer;display:flex;align-items:center;gap:5px;transition:.12s;
+  }
+  .presetChip:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+  .presetDot{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.15);display:inline-block}
+
+  /* chips / controls inside finishes */
+  .finishList{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+  .finCard{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+  .finCard .head{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:8px}
+  .finCard .head .nm{font-weight:600;font-size:13px}
+  .finCard .ch{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);padding:5px 0;border-bottom:1px dashed var(--border)}
+  .finCard .ch .mode{font-size:11px;display:flex;align-items:center;gap:6px}
+  .chip{
+    font-size:11px;padding:2px 7px;border-radius:5px;cursor:pointer;
+    background:var(--panel3);border:1px solid var(--border2);color:var(--muted);
+  }
+  .chip.on{background:rgba(79,140,255,.2);border-color:var(--accent);color:var(--text);font-weight:600}
+  input[type=color]{width:26px;height:26px;border:none;background:none;cursor:pointer;padding:0}
+  input[type=range]{accent-color:var(--accent)}
+  .small-input{width:64px;padding:4px 6px;border-radius:6px;background:var(--panel3);border:1px solid var(--border2);color:var(--text);font-size:12px}
+  .toggleWrap{display:flex;align-items:center;gap:8px}
+  .switch{position:relative;width:36px;height:20px}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;inset:0;background:var(--panel3);border-radius:20px;transition:.15s;cursor:pointer;border:1px solid var(--border2)}
+  .slider:before{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:var(--muted);top:2px;left:2px;transition:.15s}
+  .switch input:checked+.slider{background:var(--accent)}
+  .switch input:checked+.slider:before{transform:translateX(16px);background:#ffffff}
+
+  /* Visibility / Exclusion Group Cards in Editor */
+  .attr-vis-hidden{
+    border-left: 4px solid var(--red) !important;
+    background: rgba(229,72,77,0.04) !important;
+  }
+  .attr-vis-visible{
+    border-left: 4px solid var(--green) !important;
+    background: rgba(15,157,108,0.04) !important;
+  }
+  .statusBadgeHidden{
+    display: inline-flex;align-items: center;gap: 4px;font-size: 11px;font-weight: 700;
+    color: var(--red);background: rgba(229,72,77,0.12);padding: 2px 7px;border-radius: 4px;
+  }
+  .statusBadgeVisible{
+    display: inline-flex;align-items: center;gap: 4px;font-size: 11px;font-weight: 700;
+    color: var(--green);background: rgba(15,157,108,0.12);padding: 2px 7px;border-radius: 4px;
+  }
+
+  .opt-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px dashed var(--border)}
+  .furnInst{background:var(--panel3);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px}
+  .furnControlBox{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px;margin-top:6px}
+  .furnControlRow{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:11px}
+  .furnControlRow label{width:45px;color:var(--muted);font-size:11px}
+  .furnControlRow input[type=range]{flex:1}
+
+  /* Finish view / final view drag & drop */
+  .orderList{display:flex;flex-direction:column;gap:6px}
+  .orderItem{
+    display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--border);
+    border-radius:8px;padding:8px 10px;cursor:grab;transition:background .12s, border-color .12s, transform .12s;
+    user-select:none;
+  }
+  .orderItem:active{cursor:grabbing}
+  .orderItem.dragging{opacity:.4;background:var(--panel3);border:1px dashed var(--accent)}
+  .orderItem.drag-over-top{border-top:2px solid var(--accent)}
+  .orderItem.drag-over-bottom{border-bottom:2px solid var(--accent)}
+  .orderItem .dragHandle{color:var(--muted);cursor:grab;font-size:14px;padding:2px 4px}
+  .orderItem .nm{font-weight:600;font-size:13px;flex:1}
+  .orderItem .cpy{font-size:11px;color:var(--muted)}
+  .reorderBtn{font-size:13px;color:var(--muted);padding:2px 6px;border-radius:4px}
+  .reorderBtn:hover{color:var(--text);background:var(--panel3)}
+
+  /* ===== Storefront Live Preview Styles ===== */
+  #storefrontContainer{padding:16px;height:100%;overflow:auto}
+  .sfHeader{margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:12px}
+  .sfHeader h3{font-size:18px;color:var(--text);margin-bottom:4px}
+  .sfHeader p{font-size:12px;color:var(--muted);line-height:1.4}
+  .sfSection{
+    background:var(--panel);border:1px solid var(--border);border-radius:10px;
+    padding:14px;margin-bottom:14px;box-shadow:0 2px 6px rgba(0,0,0,.03);
+  }
+  .sfSectionTitle{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px;display:flex;justify-content:space-between;align-items:center}
+  .sfSectionCopy{font-size:11px;color:var(--muted);margin-bottom:10px}
+  .swatchGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+  .swatchCard{
+    border:1.5px solid var(--border);border-radius:8px;padding:8px 6px;cursor:pointer;
+    background:var(--panel2);transition:.12s;display:flex;flex-direction:column;
+    align-items:center;gap:6px;text-align:center;font-size:11px;color:var(--text);
+  }
+  .swatchCard:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.06)}
+  .swatchCard.active{
+    border-color:var(--accent);background:rgba(37,99,235,.08);font-weight:700;
+    box-shadow:0 0 0 1.5px var(--accent);color:var(--accent);
+  }
+  .swatchCircle{
+    width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,0,0,.15);
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.15);
+  }
+  
+  /* Radio Button Option Cards for Storefront */
+  .radioOptionCard{
+    display:flex;align-items:center;justify-content:space-between;border:1.5px solid var(--border);
+    border-radius:8px;padding:10px 14px;margin-bottom:6px;cursor:pointer;background:var(--panel2);
+    transition:.15s;font-size:13px;user-select:none;
+  }
+  .radioOptionCard:hover{border-color:var(--accent);background:var(--panel)}
+  .radioOptionCard.active{
+    border-color:var(--accent);background:rgba(37,99,235,.08);font-weight:700;
+    box-shadow:0 0 0 1px var(--accent);
+  }
+  .radioOptionCard input[type=radio]{
+    accent-color:var(--accent);width:16px;height:16px;cursor:pointer;margin-right:10px;
+  }
+  .radioLabelWrap{display:flex;align-items:center;flex:1}
+
+  .priceTag{
+    font-size:11px;padding:3px 7px;border-radius:4px;background:rgba(15,157,108,.12);
+    color:var(--green);font-weight:700;
+  }
+  .sfSummaryBox{
+    background:var(--panel2);border:1px solid var(--border2);border-radius:10px;
+    padding:14px;margin-top:16px;
+  }
+  .sfPriceRow{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .sfTotalRow{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:700;color:var(--text);border-top:1px solid var(--border);padding-top:8px;margin-top:6px}
+
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .select-like{width:100%;padding:9px 11px;border-radius:8px;background:var(--panel2);border:1px solid var(--border2);color:var(--text);font-size:13px}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:5px}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <div class="logo">Zen<span>Space</span> Admin</div>
+    <div id="breadcrumb" class="hidden"></div>
+    <div class="spacer"></div>
+    
+    <!-- Mode Switcher (Edit vs Preview Storefront) -->
+    <div id="modeToggleWrap" class="modeToggleWrap hidden">
+      <button id="modeEditBtn" class="modeBtn active" title="Admin Scene &amp; Attribute Editor">✏️ Edit Mode</button>
+      <button id="modePreviewBtn" class="modeBtn" title="Test End-User Configurator">👁️ Preview Storefront</button>
+    </div>
+
+    <button id="openProjectsBtn" class="btn">Projects</button>
+    <button id="exportBtn" class="btn hidden">Export Config</button>
+  </div>
+
+  <!-- SCREEN: PROJECTS -->
+  <div id="screenProjects">
+    <div class="wrap">
+      <h2>Projects</h2>
+      <div class="sub">Create a product and configure its 3D model &amp; customizable options.</div>
+      <div id="projectGrid" class="grid"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN: EDITOR -->
+  <div id="screenEditor" class="hidden">
+    <div id="viewport">
+      <div id="threeCanvas"></div>
+      
+      <!-- Floating Selection Indicator (Edit mode only) -->
+      <div id="selectionBadge" class="hidden">
+        <span class="dot"></span>
+        <span id="selectionBadgeText">Selected: Component</span>
+      </div>
+
+      <div id="hint">Left-drag orbit · scroll zoom · right-drag pan</div>
+    </div>
+
+    <div id="sidebar">
+      <!-- Top Pane: Outliner (Hidden in Preview Mode) -->
+      <div id="sideTopPane">
+        <div class="panel-title">Scene Hierarchy (Outliner)</div>
+        <div id="outlineContainer"></div>
+      </div>
+      
+      <div id="sideSplitter" title="Drag to resize"></div>
+      
+      <!-- Bottom Pane: Properties in Edit Mode / Live Storefront in Preview Mode -->
+      <div id="sideBottomPane">
+        <div class="panel-title" id="sideBottomTitle">Component &amp; Attribute Properties</div>
+        <div id="propertiesContainer"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal" class="hidden">
+  <div class="modalBox">
+    <div class="modalHead" id="modalTitle"></div>
+    <div class="modalBody" id="modalBody"></div>
+    <div class="modalFoot" id="modalFoot"></div>
+  </div>
+</div>
+
+<!-- Three.js -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+/* ============================================================
+   INDEXEDDB PERSISTENCE (3D Models)
+============================================================ */
+const DB_NAME = 'zenspace_3d_db';
+const DB_VERSION = 1;
+const STORE_NAME = 'models';
+
+function openDB(){
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains(STORE_NAME)){
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveModelToIDB(id, arrayBuffer, fileName){
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put({buffer: arrayBuffer, fileName, updatedAt: Date.now()}, id);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch(e) {
+    console.warn('IndexedDB save error', e);
+  }
+}
+
+async function getModelFromIDB(id){
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  } catch(e) {
+    console.warn('IndexedDB get error', e);
+    return null;
+  }
+}
+
+async function deleteModelFromIDB(id){
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(id);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch(e) {
+    console.warn('IndexedDB delete error', e);
+  }
+}
+
+/* ============================================================
+   APP STATE
+============================================================ */
+let projects = JSON.parse(localStorage.getItem('zenspace_projects_v2')||'[]');
+const modelStore = new Map();     // in-memory: project id -> THREE.Group
+let currentProject = null;        // active project object
+let currentModel = null;          // THREE.Group (scene root)
+let raycastList = [];             // clickable meshes
+let scene, camera, renderer, controls;
+let selectedNode = null;          // {name, object, isRoot}
+let selectionHelpers = [];        // Wireframes / Bounding boxes
+let appMode = 'edit';             // 'edit' or 'preview'
+let finishSeq = 1;
+let isReady = false;
+
+let pendingCreate = null;         // temp model for create modal preview
+let pendingBuffer = null;         // ArrayBuffer of uploaded GLB
+let pendingFileName = '';
+let raycaster = new THREE.Raycaster();
+let hoveredMesh = null;
+let _selMeshes = new Set();       // meshes currently highlighted
+const collapsed = new Set();      // collapsed THREE objects (by ref)
+
+// Active user storefront selections
+const previewState = {
+  activeFinishes: {},   // attrId -> finishId
+  activeVisibility: {}, // attrId -> optionId
+  activeConfig: {}      // attrId -> configIndex
+};
+
+/* Furniture library (instancing concept) — real GLB assets */
+const FURN_LIBRARY = [
+  {id:'sofa',      name:'Sofa',     glb:'Event_Sopha.glb', scale:.45, color:0x8b5e34},
+  {id:'table',     name:'Table',    glb:'Event_Table.glb', scale:.6,  color:0x8b5e34},
+  {id:'tv',        name:'TV',       glb:'Event_TV.glb',    scale:.5,  color:0x223},
+];
+const ASSET_CACHE={};  // glb url -> loaded THREE.Group
+
+/* Material Finish Presets */
+const MATERIAL_PRESETS = [
+  {name: 'Natural Oak', color: '#c89e68', rough: 0.65, metal: 0.05, alpha: 1.0, dot: '#c89e68'},
+  {name: 'Stealth Black', color: '#1c1d21', rough: 0.35, metal: 0.10, alpha: 1.0, dot: '#1c1d21'},
+  {name: 'Frosted Glass', color: '#e8f0fe', rough: 0.85, metal: 0.00, alpha: 0.45, dot: '#c7dcff'},
+  {name: 'Brushed Metal', color: '#9aa0a6', rough: 0.20, metal: 0.85, alpha: 1.0, dot: '#9aa0a6'},
+  {name: 'Acoustic Felt', color: '#5f6b80', rough: 0.90, metal: 0.00, alpha: 1.0, dot: '#5f6b80'},
+  {name: 'Pure White', color: '#f8fafc', rough: 0.40, metal: 0.00, alpha: 1.0, dot: '#ffffff'},
+  {name: 'Warm Clay', color: '#b86348', rough: 0.70, metal: 0.02, alpha: 1.0, dot: '#b86348'},
+  {name: 'Cobalt Navy', color: '#1e3a8a', rough: 0.45, metal: 0.15, alpha: 1.0, dot: '#1e3a8a'}
+];
+
+async function loadModel(url){
+  return new Promise((res,rej)=>{
+    if(ASSET_CACHE[url]) return res(ASSET_CACHE[url]);
+    new GLTFLoader().load(bustUrl(url), g=>{ ASSET_CACHE[url]=g.scene; res(g.scene); }, undefined, e=>rej(e));
+  });
+}
+function cloneCached(url){
+  const src=ASSET_CACHE[url]; if(!src) return null;
+  const g=src.clone(true);
+  g.traverse(o=>{ if(o.isMesh) o.userData.isPickable=true; });
+  return g;
+}
+
+/* Helper to list all distinct named parts in the current model */
+function getAllPartNames(){
+  const set = new Set();
+  if(!currentModel) return [];
+  currentModel.traverse(o => {
+    if(o.name && o !== currentModel && !o.userData.isHelper){
+      set.add(o.name);
+    }
+  });
+  return Array.from(set).sort();
+}
+
+/* ============================================================
+   HELPERS & ULTRA-VIVID HIGHLIGHT SHADER
+============================================================ */
+const $ = id => document.getElementById(id);
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function uid(p){return p+ '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,7);}
+function toast(msg){
+  const d=document.createElement('div');
+  d.textContent=msg;
+  d.style.cssText='position:fixed;bottom:20px;right:20px;background:var(--panel);border:1px solid var(--accent);color:var(--text);padding:10px 16px;border-radius:8px;z-index:100;box-shadow:var(--shadow);font-size:13px;font-weight:600';
+  document.body.appendChild(d);
+  setTimeout(()=>d.remove(),2400);
+}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+
+function newAttr(type, name, targetName){
+  const a = { id: uid('attr'), type, name, copy: '', targetName: targetName || 'root', options: [] };
+  if(type === 'finish'){ 
+    a.options.push(newFinish('Default')); 
+  }
+  if(type === 'exclusion' || type === 'visibility'){
+    a.type = 'exclusion';
+    const hostName = targetName && targetName !== 'root' ? targetName : 'Logging_Screen';
+    const altName = hostName === 'Logging_Screen' ? 'Logging_ScreenV2' : '';
+    a.options = [
+      { id: uid('opt'), name: 'Pantalla Estándar', meshName: hostName, isDefault: true, priceOn: false, price: 0 },
+      { id: uid('opt'), name: 'Pantalla Plus V2', meshName: altName || 'Logging_ScreenV2', isDefault: false, priceOn: true, price: 450 }
+    ];
+  }
+  if(type === 'mobiliario'){ 
+    a.configs = [{ id: uid('cfg'), name: 'Default Layout', furniture: [] }]; 
+    a.activeConfig = 0; 
+  }
+  return a;
+}
+
+function newFinish(name, preset){
+  const p = preset || MATERIAL_PRESETS[0];
+  return {
+    id:uid('fin'), name: name||('Finish '+(finishSeq++)),
+    channels:{ albedo:{mode:'color',color:p.color,texture:null},
+               roughness:{mode:'value',value:p.rough,texture:null},
+               metalness:{mode:'value',value:p.metal,texture:null},
+               normal:{mode:'texture',texture:null},
+               alpha:{mode:'value',value:p.alpha} }
+  };
+}
+
+/* High-contrast electric highlight material for Edit Mode */
+function makeHighlightMaterial(origMat, colorHex, intensity = 1.2){
+  if(Array.isArray(origMat)){
+    return origMat.map(m => makeHighlightMaterial(m, colorHex, intensity));
+  }
+  const hm = new THREE.MeshStandardMaterial({
+    color: 0x3b82f6,
+    emissive: new THREE.Color(colorHex),
+    emissiveIntensity: intensity,
+    roughness: 0.2,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.95,
+    wireframe: false
+  });
+  if(origMat && origMat.map) hm.map = origMat.map;
+  return hm;
+}
+
+function restoreMeshMaterial(mesh){
+  if(mesh && mesh.userData && mesh.userData._origMat){
+    mesh.material = mesh.userData._origMat;
+  }
+}
+
+/* ============================================================
+   THREE SETUP
+============================================================ */
+function initThree(container){
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe9eef6);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9fb0c8, 1.15));
+  const key=new THREE.DirectionalLight(0xffffff,1.5); key.position.set(4,8,5); scene.add(key);
+  const fill=new THREE.DirectionalLight(0xcfd8ff,0.6); fill.position.set(-5,3,-4); scene.add(fill);
+  const grid=new THREE.GridHelper(10,20,0x9aa7bd,0xcfd6e2); scene.add(grid);
+
+  camera = new THREE.PerspectiveCamera(50,1,0.1,100);
+  camera.position.set(3.2,2.2,4.2);
+
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(window.devicePixelRatio);
+  container.appendChild(renderer.domElement);
+
+  controls = new OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true; controls.dampingFactor=0.08;
+  controls.target.set(0,0.8,0);
+
+  resize();
+  window.addEventListener('resize',resize);
+  renderer.domElement.addEventListener('pointermove',onPointerMove);
+  renderer.domElement.addEventListener('click',onClick);
+  animate();
+}
+function resize(){
+  const c=$('viewport');
+  if(!c || !renderer || !camera) return;
+  renderer.setSize(c.clientWidth,c.clientHeight);
+  camera.aspect=c.clientWidth/c.clientHeight; camera.updateProjectionMatrix();
+}
+function bustUrl(u){ return u + '?v=' + Math.floor(Date.now()/1000); }
+window.__zenspace = { get scene(){return scene}, get camera(){return camera}, get renderer(){return renderer}, get currentModel(){return currentModel}, THREE };
+function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); }
+
+/* ============================================================
+   LOAD REAL POD MODEL (Event.glb) + furniture library
+============================================================ */
+function packModel(root){
+  raycastList = [];
+  root.traverse(o=>{
+    if(o.isMesh){
+      raycastList.push(o);
+      o.userData.isPickable = true;
+      if(!o.userData._origMat) o.userData._origMat = o.material;
+    }
+  });
+  root.userData.parts=new Map();
+  root.traverse(o=>{ if(o.name) root.userData.parts.set(o.name,o); });
+}
+
+async function loadPodScene(){
+  const src = await loadModel('Event.glb');
+  const root = src.clone(true);
+  root.name='Event Pod'; root.isRoot=true;
+  // Default furniture placement
+  placeFurniture(root,'sofa',[0,0],1,{ry:0});
+  placeFurniture(root,'sofa',[0,0],1,{ry:Math.PI});
+  placeFurniture(root,'table',[0,0],1,{});
+  placeFurniture(root,'tv',[0,0],1,{});
+  return root;
+}
+
+function placeFurniture(parent,furn,pos,scale,opt={}){
+  const spec=FURN_LIBRARY.find(f=>f.id===furn);
+  if(!spec) return null;
+  const g=cloneCached(spec.glb);
+  if(!g) return null;
+  g.name=spec.name; g.userData.isFurniture=true; g.userData.furnId=furn;
+  g.position.set(pos?pos[0]:0, 0, pos?pos[1]:0);
+  g.scale.setScalar(scale||spec.scale||1);
+  if(opt.ry!==undefined) g.rotation.y=opt.ry;
+  parent.add(g);
+  g.traverse(o=>{
+    if(o.isMesh){
+      raycastList.push(o);
+      o.userData.isPickable=true;
+      if(!o.userData._origMat) o.userData._origMat = o.material;
+    }
+  });
+  if(parent.userData.parts){ g.traverse(o=>{ if(o.name) parent.userData.parts.set(o.name,o); }); }
+  return g;
+}
+
+/* ============================================================
+   PICKING & HOVER (Disabled in Preview Mode)
+============================================================ */
+function getPickCandidate(hits){
+  if(!hits || !hits.length) return null;
+  for(let i = 0; i < hits.length; i++){
+    const obj = hits[i].object;
+    if(!obj.visible) continue;
+    const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    if(mat && mat.transparent && mat.opacity < 0.4 && i + 1 < hits.length){
+      continue;
+    }
+    return obj;
+  }
+  return hits.length ? hits[0].object : null;
+}
+
+function onPointerMove(e){
+  if(appMode === 'preview') return; // Clean 3D view in preview mode
+  const rect=renderer.domElement.getBoundingClientRect();
+  const ndc=new THREE.Vector2(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
+  raycaster.setFromCamera(ndc,camera);
+  const hits=raycaster.intersectObjects(raycastList.filter(m=>m.visible),false);
+  const obj=getPickCandidate(hits);
+  
+  if(obj===hoveredMesh) return;
+  if(hoveredMesh && !_selMeshes.has(hoveredMesh)){
+    restoreMeshMaterial(hoveredMesh);
+  }
+  hoveredMesh=obj;
+  if(hoveredMesh && !_selMeshes.has(hoveredMesh)){
+    if(!hoveredMesh.userData._origMat) hoveredMesh.userData._origMat=hoveredMesh.material;
+    hoveredMesh.material=makeHighlightMaterial(hoveredMesh.userData._origMat, 0x00d2ff, 0.6);
+  }
+}
+
+function onClick(e){
+  if(appMode === 'preview') return; // Disable click selection in preview mode
+  const rect=renderer.domElement.getBoundingClientRect();
+  const x=((e.clientX-rect.left)/rect.width)*2-1, y=-((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(new THREE.Vector2(x,y),camera);
+  const hits=raycaster.intersectObjects(raycastList.filter(m=>m.visible),false);
+  const m=getPickCandidate(hits);
+  if(m){
+    const nodeObj = (m.parent && m.parent !== currentModel && m.parent.name) ? m.parent : m;
+    selectNode({name:nodeObj.name||m.name||m.type, object:nodeObj, isRoot:false});
+  }
+}
+
+/* ============================================================
+   SCREEN NAVIGATION & MODE TOGGLING
+============================================================ */
+function showScreen(s){
+  $('screenProjects').classList.toggle('hidden', s!=='projects');
+  $('screenEditor').classList.toggle('hidden', s!=='editor');
+  $('exportBtn').classList.toggle('hidden', s!=='editor');
+  $('breadcrumb').classList.toggle('hidden', s!=='editor');
+  $('modeToggleWrap').classList.toggle('hidden', s!=='editor');
+  if(s==='editor'){ $('breadcrumb').textContent='Editor › '+ (currentProject&&currentProject.name||''); }
+  if(s==='editor'&&renderer) setTimeout(resize,50);
+}
+
+function setAppMode(mode){
+  appMode = mode;
+  $('modeEditBtn').classList.toggle('active', mode==='edit');
+  $('modePreviewBtn').classList.toggle('active', mode==='preview');
+  
+  const topPane = $('sideTopPane');
+  const splitter = $('sideSplitter');
+  const bottomTitle = $('sideBottomTitle');
+
+  if(mode === 'preview'){
+    clearHighlight();
+    topPane.classList.add('hidden');
+    splitter.classList.add('hidden');
+    bottomTitle.textContent = '🛍️ Storefront Live Preview';
+    syncAllExclusionAndVisibility();
+    renderStorefrontPreview();
+  } else {
+    topPane.classList.remove('hidden');
+    splitter.classList.remove('hidden');
+    bottomTitle.textContent = 'Component & Attribute Properties';
+    syncAllExclusionAndVisibility();
+    renderOutline();
+    renderProperties();
+  }
+}
+
+/* Global 3D synchronization of all Mutual Exclusion Groups and Furniture */
+function syncAllExclusionAndVisibility(){
+  if(!currentModel || !currentProject) return;
+  
+  const attrs = currentProject.attributes || [];
+  
+  // 1. Sync Mutual Exclusion Groups
+  attrs.forEach(a => {
+    if(a.type === 'exclusion' || a.type === 'visibility'){
+      let activeOptId = previewState.activeVisibility[a.id];
+      if(!activeOptId && a.options && a.options.length){
+        const defaultOpt = a.options.find(o => o.isDefault) || a.options[0];
+        activeOptId = defaultOpt.id;
+        previewState.activeVisibility[a.id] = activeOptId;
+      }
+      applyExclusionGroup3D(a, activeOptId);
+    }
+  });
+
+  // 2. Sync Mobiliario Furniture Layouts
+  attrs.forEach(a => {
+    if(a.type === 'mobiliario'){
+      let activeCfgIdx = previewState.activeConfig[a.id];
+      if(activeCfgIdx === undefined){
+        activeCfgIdx = a.activeConfig || 0;
+        previewState.activeConfig[a.id] = activeCfgIdx;
+      }
+      const cfg = (a.configs || [])[activeCfgIdx];
+      if(cfg){
+        applyFurnitureInPreview(a, cfg);
+      }
+    }
+  });
+}
+
+/* Applies 3D visibility for a Mutual Exclusion Group: hides all other meshes, shows ONLY the selected mesh */
+function applyExclusionGroup3D(groupAttr, activeOptId){
+  if(!currentModel || !groupAttr || !groupAttr.options) return;
+  
+  const selectedOpt = groupAttr.options.find(o => o.id === activeOptId) || 
+                      groupAttr.options.find(o => o.isDefault) || 
+                      groupAttr.options[0];
+  if(!selectedOpt) return;
+
+  // Step 1: Hide all meshes belonging to ANY option in this exclusion group
+  groupAttr.options.forEach(opt => {
+    const meshName = opt.meshName || opt.targetMesh;
+    if(meshName && meshName !== '__none__'){
+      currentModel.traverse(obj => {
+        if(obj.name === meshName || (obj.parent && obj.parent.name === meshName)){
+          obj.visible = false;
+        }
+      });
+    }
+  });
+
+  // Step 2: Show ONLY the mesh of the selected active option
+  const activeMeshName = selectedOpt.meshName || selectedOpt.targetMesh;
+  if(activeMeshName && activeMeshName !== '__none__'){
+    currentModel.traverse(obj => {
+      if(obj.name === activeMeshName || (obj.parent && obj.parent.name === activeMeshName)){
+        obj.visible = true;
+        obj.traverse(child => {
+          if(child.isMesh && !child.userData.isHelper) child.visible = true;
+        });
+      }
+    });
+  }
+}
+
+async function openEditor(id){
+  currentProject=projects.find(p=>p.id===id);
+  if(!currentProject) return;
+  showScreen('editor');
+  await buildEditorScene();
+  selectedNode=null;
+  collapsed.clear();
+  clearHighlight();
+  setAppMode('edit');
+}
+
+async function buildEditorScene(){
+  if(currentModel){ scene.remove(currentModel); }
+  clearHighlight();
+  raycastList=[];
+
+  // 1. Check in-memory modelStore
+  let model = modelStore.get(currentProject.id);
+
+  // 2. If not in memory, restore from IndexedDB
+  if(!model && currentProject.hasModel){
+    const record = await getModelFromIDB(currentProject.id);
+    if(record && record.buffer){
+      try {
+        const gltf = await new Promise((res, rej) => {
+          new GLTFLoader().parse(record.buffer, '', res, rej);
+        });
+        model = gltf.scene;
+        model.name = currentProject.modelName || 'Custom Model';
+        model.isRoot = true;
+        modelStore.set(currentProject.id, model);
+        toast('Restored 3D model from local storage');
+      } catch(err){
+        console.warn('Failed to parse cached model', err);
+      }
+    }
+  }
+
+  // 3. Fallback to default demo pod scene
+  if(model){
+    currentModel = model;
+    packModel(currentModel);
+  } else {
+    currentModel = await loadPodScene();
+    packModel(currentModel);
+  }
+  scene.add(currentModel);
+
+  // If project has no attributes yet, generate the standard Screen Exclusion Group by default
+  if(currentProject && (!currentProject.attributes || currentProject.attributes.length === 0)){
+    currentProject.attributes = [
+      {
+        id: uid('attr'),
+        type: 'exclusion',
+        name: 'Pantalla de Login (Screen Type)',
+        copy: 'Selecciona el modelo de pantalla táctil interactiva',
+        targetName: 'Logging_Screen',
+        options: [
+          { id: uid('opt'), name: 'Pantalla Estándar (Logging_Screen)', meshName: 'Logging_Screen', isDefault: true, priceOn: false, price: 0 },
+          { id: uid('opt'), name: 'Pantalla Plus V2 (Logging_ScreenV2)', meshName: 'Logging_ScreenV2', isDefault: false, priceOn: true, price: 450 }
+        ]
+      }
+    ];
+    save();
+  }
+
+  // Place saved furniture
+  if(currentProject && currentProject.furniture && currentProject.furniture.length){
+    const parent=currentModel.userData.parts.get('Seating Bundle')||null;
+    const host=parent||currentModel;
+    currentProject.furniture.forEach(f=>{
+      placeFurniture(host, f.fi, f.pos, f.scale, {ry: f.rot||0});
+    });
+  }
+
+  syncAllExclusionAndVisibility();
+  centerCamera(currentModel);
+}
+
+function centerCamera(obj){
+  const box=new THREE.Box3().setFromObject(obj);
+  const c=box.getCenter(new THREE.Vector3()); const s=box.getSize(new THREE.Vector3());
+  controls.target.copy(c);
+  camera.position.set(c.x+s.x, c.y+s.y*0.8, c.z+s.z*1.4);
+  camera.position.x+= (s.x||1)*0.9; camera.position.z+=(s.z||1)*1.1;
+  controls.update();
+}
+
+/* ============================================================
+   PROJECTS SCREEN
+============================================================ */
+function renderProjects(){
+  const grid=$('projectGrid'); grid.innerHTML='';
+  projects.forEach(p=>{
+    const card=document.createElement('div'); card.className='card'; card.title='Open '+p.name;
+    card.addEventListener('click',()=>openEditor(p.id));
+    const thumb=document.createElement('div'); thumb.className='thumb';
+    const st=document.createElement('span'); st.className='status'; st.textContent=(p.active===false?'Inactive':'Active');
+    thumb.appendChild(st);
+    const cv=document.createElement('canvas'); cv.width=320; cv.height=180; thumb.appendChild(cv);
+    renderThumb(cv,p);
+    const meta=document.createElement('div'); meta.className='meta';
+    meta.innerHTML='<div class="name">'+esc(p.name)+'</div><div class="date">'+(p.attributes?p.attributes.length+' attribute(s) · ':'')+(new Date(p.createdAt).toLocaleDateString())+'</div>';
+    
+    const actions=document.createElement('div'); actions.className='cardActions';
+    const ed=document.createElement('button'); ed.className='btn small'; ed.innerHTML='✏️ Edit'; ed.title='Edit project';
+    ed.addEventListener('click',e=>{ e.stopPropagation(); editProject(p.id); });
+    const del=document.createElement('button'); del.className='btn small danger'; del.innerHTML='🗑 Delete'; del.title='Delete project';
+    del.addEventListener('click',e=>{ e.stopPropagation(); deleteProject(p.id); });
+    actions.appendChild(ed); actions.appendChild(del);
+    card.appendChild(thumb); card.appendChild(meta); card.appendChild(actions); grid.appendChild(card);
+  });
+  const nc=document.createElement('div'); nc.className='newCard';
+  nc.innerHTML='<div class="plus">+</div><div>New Project</div>';
+  nc.addEventListener('click',openCreateModal);
+  grid.appendChild(nc);
+}
+
+function editProject(id){
+  const p=projects.find(x=>x.id===id); if(!p) return;
+  $('modalTitle').textContent='Edit Project';
+  $('modalBody').innerHTML=`
+    <div class="field"><label>Project Name *</label>
+      <input type="text" id="rname" value="${esc(p.name)}" /></div>
+    <div class="field"><label>Model</label>
+      <div class="np-value">${esc(p.modelName||'—')}</div></div>
+    <div class="field"><label>Status</label>
+      <select id="rstatus" class="select-like">
+        <option value="1" ${p.active===false?'':'selected'}>Active</option>
+        <option value="0" ${p.active===false?'selected':''}>Inactive</option>
+      </select></div>`;
+  $('modalFoot').innerHTML=`
+    <button class="btn" id="mcancel">Cancel</button>
+    <button class="btn primary" id="msave">Save</button>`;
+  $('mcancel').onclick=closeModal;
+  $('msave').onclick=()=>{
+    const name=$('rname').value.trim();
+    if(!name){ toast('Project name is required'); return; }
+    p.name=name;
+    p.active = ($('rstatus').value==='1');
+    save(); closeModal(); renderProjects();
+  };
+  $('modal').classList.remove('hidden');
+}
+
+function deleteProject(id){
+  const p=projects.find(x=>x.id===id); if(!p) return;
+  $('modalTitle').textContent='Delete Project';
+  $('modalBody').innerHTML=`<div style="padding:6px 2px;color:var(--text);line-height:1.5">
+    Are you sure you want to delete <b>${esc(p.name)}</b>?<br/>
+    <span style="color:var(--muted);font-size:13px">This removes the project, 3D model, and its configuration permanently.</span></div>`;
+  $('modalFoot').innerHTML=`
+    <button class="btn" id="mcancel">Cancel</button>
+    <button class="btn danger" id="mdelete">Delete</button>`;
+  $('mcancel').onclick=closeModal;
+  $('mdelete').onclick=async ()=>{
+    modelStore.delete(id);
+    await deleteModelFromIDB(id);
+    projects=projects.filter(x=>x.id!==id);
+    save(); closeModal(); renderProjects();
+  };
+  $('modal').classList.remove('hidden');
+}
+
+function renderThumb(canvas, p){
+  if(canvas.__done) return;
+  const c=canvas.getContext('2d');
+  const w=canvas.width,h=canvas.height;
+  const g=c.createRadialGradient(w/2,h/2,10,w/2,h/2,h*0.8);
+  g.addColorStop(0,'#e4eaf4'); g.addColorStop(1,'#cfd7e4'); c.fillStyle=g; c.fillRect(0,0,w,h);
+  
+  c.fillStyle='#2563eb';
+  c.fillRect(w/2-30,h/2-10,60,20);
+  c.fillStyle='#5f6b80'; c.font='12px sans-serif'; c.textAlign='center';
+  c.fillText((p.modelName||'3D Pod'), w/2, h/2+34);
+  canvas.__done=true;
+}
+
+/* ============================================================
+   CREATE PROJECT MODAL (With IndexedDB Persistence)
+============================================================ */
+function openCreateModal(){
+  pendingCreate=null;
+  pendingBuffer=null;
+  pendingFileName='';
+  $('modalTitle').textContent='New Project';
+  $('modalBody').innerHTML=`
+    <div class="field">
+      <label>Project Name *</label>
+      <input type="text" id="cname" placeholder="e.g. Aura Solo Pod" />
+    </div>
+    <div class="field">
+      <label>3D Model (GLB / GLTF)</label>
+      <div class="dropzone" id="czone">Drop your .glb file here<br/><small>or click to browse · loads default pod if none</small></div>
+      <div id="cfileInfo" style="font-size:12px;color:var(--green);margin-top:8px"></div>
+    </div>
+    <div class="field">
+      <label>Preview</label>
+      <div class="previewCanvas" id="cprev"></div>
+    </div>`;
+  const input=document.createElement('input'); input.type='file'; input.accept='.glb,.gltf'; input.hidden=true; document.body.appendChild(input);
+  const zone=$('czone');
+  zone.addEventListener('click',()=>input.click());
+  zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('over');});
+  zone.addEventListener('dragleave',()=>zone.classList.remove('over'));
+  zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('over'); if(e.dataTransfer.files[0]) loadFileIntoPreview(e.dataTransfer.files[0]);});
+  input.addEventListener('change',()=>{if(input.files[0])loadFileIntoPreview(input.files[0]);});
+
+  function loadFileIntoPreview(file){
+    pendingFileName=file.name;
+    $('cfileInfo').textContent='✓ '+file.name+' ('+(file.size/1024).toFixed(0)+' KB)';
+    const reader=new FileReader();
+    reader.onload=e=>{
+      pendingBuffer=e.target.result;
+      if(file.name.toLowerCase().endsWith('.glb')){
+        const loader=new GLTFLoader();
+        loader.parse(pendingBuffer,'',gltf=>{
+          pendingCreate=gltf.scene;
+          pendingCreate.name=file.name;
+          pendingCreate.isRoot=true;
+          renderPreviewCanvas(pendingCreate);
+        },err=>toast('Error loading GLB: '+err));
+      } else {
+        toast('Please upload a .glb format file');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  $('modalBody').appendChild(input);
+  renderPreviewCanvas(null);
+  $('modalFoot').innerHTML=`
+    <button class="btn" id="mcancel">Cancel</button>
+    <button class="btn primary" id="mcreate">Create Project</button>`;
+  $('mcancel').onclick=closeModal;
+  $('mcreate').onclick=async ()=>{
+    const name=$('cname').value.trim();
+    if(!name){ toast('Project name is required'); return; }
+    const projId = uid('proj');
+    const proj={
+      id: projId,
+      name,
+      active: true,
+      createdAt: Date.now(),
+      useDemo: !pendingCreate,
+      hasModel: !!pendingCreate,
+      parts: [],
+      furniture: [],
+      attributes: [],
+      modelName: pendingCreate ? pendingFileName : 'Demo Event Pod'
+    };
+
+    if(pendingCreate && pendingBuffer){
+      modelStore.set(proj.id, pendingCreate);
+      await saveModelToIDB(proj.id, pendingBuffer, pendingFileName);
+    }
+
+    projects.push(proj);
+    save();
+    closeModal();
+    renderProjects();
+    openEditor(proj.id);
+  };
+  $('modal').classList.remove('hidden');
+}
+
+function renderPreviewCanvas(group){
+  const el=$('cprev'); el.innerHTML='';
+  if(!group){
+    el.style.border='1px dashed var(--border2)'; el.style.display='flex'; el.style.alignItems='center'; el.style.justifyContent='center'; el.style.color='var(--muted)'; el.textContent='No model loaded'; return; }
+  el.style.border='1px solid var(--border)';
+  const w=el.clientWidth,h=200;
+  const sc=new THREE.Scene(); sc.background=new THREE.Color(0xe9eef6);
+  sc.add(new THREE.HemisphereLight(0xffffff,0x9fb0d8,1));
+  const cam=new THREE.PerspectiveCamera(50,w/h,0.1,100); cam.position.set(2.5,1.8,3.2);
+  const r=new THREE.WebGLRenderer({antialias:true}); r.setSize(w,h); el.appendChild(r.domElement);
+  const cc=new OrbitControls(cam,r.domElement); cc.enableDamping=true;
+  (function loop(){cc.update();r.render(sc,cam);requestAnimationFrame(loop);})();
+  sc.add(group);
+  const b=new THREE.Box3().setFromObject(group); const c=b.getCenter(new THREE.Vector3());
+  cam.lookAt(c); cam.position.set(c.x+2.5,c.y+1.6,c.z+3); cam.lookAt(c);
+}
+function closeModal(){ $('modal').classList.add('hidden'); pendingCreate=null; pendingBuffer=null; }
+
+/* ============================================================
+   OUTLINE RENDERING (Edit Mode)
+============================================================ */
+function renderOutline(){
+  if(!renderer || appMode !== 'edit') return;
+  const el=$('outlineContainer'); el.innerHTML='';
+  if(!currentModel){ el.innerHTML='<div class="empty">No model</div>'; return; }
+  const frag=document.createDocumentFragment();
+  
+  function nodeHTML(obj,depth){
+    const kids=obj.children.filter(c=>!(c.isLight||c.isGridHelper||c.userData.isHelper));
+    const d=document.createElement('div');
+    const isSel=selectedNode&&selectedNode.object===obj;
+    const isRoot=obj===currentModel;
+    d.className='onode'+(isSel?' selected':'')+(isRoot?' onode-root':'');
+    const icon=obj.userData.isFurniture?'🪑':(kids.length?'📦':'🎛');
+    const caret=kids.length?(collapsed.has(obj)?'▸':'▾'):'&nbsp;&nbsp;';
+    d.innerHTML='<span class="caret">'+caret+'</span><span class="icon">'+icon+'</span><span class="lbl">'+esc(obj.name||obj.type)+'</span>'
+      +(isSel?'<span style="font-size:10px;background:var(--accent);color:#fff;padding:2px 5px;border-radius:4px;margin-left:auto">ACTIVE</span>':(kids.length?'<span class="icount">'+kids.length+'</span>':''));
+    d.style.paddingLeft=(8+depth*16)+'px';
+    d.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(kids.length && e.target.classList.contains('caret')){
+        collapsed.has(obj)?collapsed.delete(obj):collapsed.add(obj);
+        renderOutline();
+      } else {
+        selectNode({name:obj.name||obj.type, object:obj, isRoot:obj===currentModel});
+      }
+    });
+    frag.appendChild(d);
+    if(kids.length && !collapsed.has(obj)){
+      kids.forEach(c=>frag.appendChild(nodeHTML(c,depth+1)));
+    }
+    return d;
+  }
+  frag.appendChild(nodeHTML(currentModel,0));
+  el.appendChild(frag);
+}
+
+/* ============================================================
+   ULTRA-OBVIOUS 3D SELECTION (Edit Mode Only)
+============================================================ */
+function selectNode(node){
+  selectedNode=node;
+  clearHighlight();
+
+  const badge = $('selectionBadge');
+  const badgeText = $('selectionBadgeText');
+
+  if(node && node.object && appMode === 'edit'){
+    if(badge && badgeText){
+      badgeText.textContent = (node.isRoot ? 'Root: ' : 'Selected: ') + (node.name || 'Component');
+      badge.classList.remove('hidden');
+    }
+
+    if(!node.isRoot){
+      try {
+        const boxHelper = new THREE.BoxHelper(node.object, 0x00d2ff);
+        boxHelper.userData.isHelper = true;
+        scene.add(boxHelper);
+        selectionHelpers.push(boxHelper);
+      } catch(e){}
+
+      node.object.traverse(o=>{
+        if(o.isMesh && !o.userData.isHelper){
+          if(!o.userData._origMat) o.userData._origMat = o.material;
+          o.material = makeHighlightMaterial(o.userData._origMat, 0x2563eb, 1.4);
+          _selMeshes.add(o);
+
+          try {
+            const edges = new THREE.EdgesGeometry(o.geometry);
+            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
+              color: 0x00f0ff,
+              linewidth: 2,
+              transparent: true,
+              opacity: 0.95
+            }));
+            line.userData.isHelper = true;
+            line.position.copy(o.position);
+            line.rotation.copy(o.rotation);
+            line.scale.copy(o.scale);
+            if(o.parent && o.parent !== currentModel){
+              o.parent.add(line);
+            } else {
+              scene.add(line);
+            }
+            selectionHelpers.push(line);
+          } catch(err){}
+        }
+      });
+    }
+  } else {
+    if(badge) badge.classList.add('hidden');
+  }
+
+  renderOutline();
+  renderProperties();
+}
+
+function clearHighlight(){
+  selectionHelpers.forEach(h=>{
+    if(h.parent) h.parent.remove(h);
+    if(h.geometry) h.geometry.dispose();
+    if(h.material) h.material.dispose();
+  });
+  selectionHelpers = [];
+
+  _selMeshes.forEach(m=>{
+    restoreMeshMaterial(m);
+  });
+  _selMeshes=new Set();
+
+  const badge = $('selectionBadge');
+  if(badge) badge.classList.add('hidden');
+}
+
+/* ============================================================
+   PROPERTIES INSPECTOR (Edit Mode)
+============================================================ */
+function renderProperties(){
+  if(appMode !== 'edit') return;
+  const el=$('propertiesContainer'); el.innerHTML='';
+  if(!currentProject){ return; }
+  if(!selectedNode){
+    el.innerHTML=`<div class="empty"><div class="big">🔍</div>Select a component in the <b>Outline</b> above,<br/>or click a part in the 3D view.</div>`;
+    return;
+  }
+  const wrap=document.createElement('div'); wrap.id='nodeProps';
+  const isRoot=selectedNode.isRoot;
+
+  const rows=document.createElement('div'); wrap.appendChild(rows);
+
+  if(isRoot){
+    rows.innerHTML=`
+      <div class="np-row"><label>Model Name</label><div class="np-value">${esc(selectedNode.name)}</div></div>
+      <div class="np-row"><label>Description</label>
+        <textarea id="rootDesc" rows="2" class="select-like" placeholder="Product overview for configurator">${esc((currentProject.desc||''))}</textarea></div>
+      <div class="np-row"><label>Total Meshes</label><div class="np-value">${raycastList.length}</div></div>
+      <div class="np-row" style="margin-top:10px"><label>Customizable Groups &amp; Attributes</label>
+        <div class="np-value">${(currentProject.attributes||[]).length}</div></div>
+      <div class="btn-row" style="margin-top:12px">
+        <button id="goFinal" class="btn">✏ Edit Attribute Order &amp; Copy</button>
+        <button id="goPreviewFromRoot" class="btn primary">👁️ Open Storefront Preview</button>
+      </div>`;
+    rows.querySelector('#rootDesc').addEventListener('change',e=>{currentProject.desc=e.target.value;save();});
+    rows.querySelector('#goFinal').addEventListener('click',()=>renderFinal());
+    rows.querySelector('#goPreviewFromRoot').addEventListener('click',()=>setAppMode('preview'));
+  } else {
+    // Find attributes assigned to this component or having this component as a variant
+    const attrs = (currentProject.attributes||[]).filter(a => 
+      a.targetName === selectedNode.name || 
+      (a.options && a.options.some(o => (o.meshName||o.targetMesh) === selectedNode.name))
+    );
+
+    rows.innerHTML=`
+      <div class="np-row"><label>Component Name</label><div class="np-value" style="color:var(--accent);font-size:15px">🎯 ${esc(selectedNode.name)}</div></div>
+      <div class="np-row"><label>Assigned Attributes &amp; Exclusion Groups</label>
+        <div class="attrList" id="nodeAttrList"></div></div>`;
+    const al=rows.querySelector('#nodeAttrList');
+    if(!attrs.length){ al.innerHTML='<div style="color:var(--muted);font-size:12px">No attributes or exclusion groups assigned yet. Create one below.</div>'; }
+    attrs.forEach(a=>{
+      const card=document.createElement('div'); 
+      card.className='attr';
+      const isExclusion = (a.type === 'exclusion' || a.type === 'visibility');
+      card.innerHTML=`<div class="top">
+        <div>
+          <span class="nm">${esc(a.name)}</span>
+          <div class="mini" style="color:var(--accent)">${isExclusion ? `⚡ Exclusion Group (${(a.options||[]).length} variants)` : (a.options?a.options.length:(a.configs?a.configs.length:0)) + ' option(s)'}</div>
+        </div>
+        <span class="tp">${a.type}</span>
+        <div>
+          <button class="btn small" data-edit="${a.id}">✏ Edit</button>
+          <button class="btn small danger" data-del="${a.id}">✕</button>
+        </div></div>`;
+      card.querySelector('[data-edit]').addEventListener('click',()=>a.type==='finish'?editFinishAttr(a.id):editOptionsAttr(a.id));
+      card.querySelector('[data-del]').addEventListener('click',()=>{
+        currentProject.attributes=currentProject.attributes.filter(x=>x.id!==a.id); save(); renderProperties();
+      });
+      al.appendChild(card);
+    });
+    const addBar=document.createElement('div'); addBar.className='attr'; addBar.style.borderStyle='dashed'; addBar.style.marginTop='8px';
+    addBar.innerHTML=`<div style="font-size:11px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;font-weight:600">Assign New Feature</div>
+      <select id="newAttrType" class="select-like" style="margin-bottom:6px">
+        <option value="exclusion">⚡ Mutual Exclusion Group (Radio Variants / Auto-Hide)</option>
+        <option value="finish">🎨 Finish (PBR Material Swatches)</option>
+        <option value="mobiliario">🪑 Mobiliario (Furniture Set Layouts)</option>
+      </select>
+      <input type="text" id="newAttrName" class="select-like" placeholder="Group / Feature display name" style="margin-bottom:6px"/>
+      <div class="btn-row"><button id="addAttrBtn" class="btn primary small">＋ Create &amp; Assign</button></div>`;
+    addBar.querySelector('#addAttrBtn').addEventListener('click',()=>{
+      const type=addBar.querySelector('#newAttrType').value;
+      const name=addBar.querySelector('#newAttrName').value.trim()|| defaultName(type);
+      currentProject.attributes = currentProject.attributes || [];
+      const a=newAttr(type,name,selectedNode.name);
+      currentProject.attributes.push(a); save(); renderProperties();
+      if(type==='finish') editFinishAttr(a.id); else editOptionsAttr(a.id);
+    });
+    rows.appendChild(addBar);
+  }
+  el.appendChild(wrap);
+}
+
+function defaultName(t){ return t==='finish'?'Exterior Finish':(t==='exclusion'||t==='visibility')?'Hardware Variant Group':'Furniture Layout'; }
+
+/* Splitter drag handler */
+function initSplitter(){
+  const splitter=$('sideSplitter');
+  const topPane=$('sideTopPane');
+  const sidebar=$('sidebar');
+  let dragging=false;
+  splitter.addEventListener('mousedown',e=>{
+    dragging=true; document.body.style.cursor='ns-resize'; e.preventDefault();
+  });
+  window.addEventListener('mousemove',e=>{
+    if(!dragging) return;
+    const rect=sidebar.getBoundingClientRect();
+    const y=e.clientY-rect.top;
+    const pct=clamp((y/rect.height)*100, 20, 80);
+    topPane.style.flex='0 0 '+pct+'%';
+  });
+  window.addEventListener('mouseup',()=>{ if(dragging){ dragging=false; document.body.style.cursor='default'; } });
+}
+setTimeout(initSplitter,200);
+
+/* ============================================================
+   STOREFRONT LIVE PREVIEW MODE (Customer Experience)
+============================================================ */
+function renderStorefrontPreview(){
+  const el=$('propertiesContainer'); el.innerHTML='';
+  if(!currentProject){ el.innerHTML='<div class="empty">No project loaded</div>'; return; }
+  
+  const attrs = currentProject.attributes || [];
+  const wrap = document.createElement('div'); wrap.id='storefrontContainer';
+  
+  let basePrice = 5400;
+  let upgradePrice = 0;
+
+  // Initialize preview state defaults if unset
+  attrs.forEach(a => {
+    if(a.type === 'finish' && a.options && a.options.length && !previewState.activeFinishes[a.id]){
+      previewState.activeFinishes[a.id] = a.options[0].id;
+    }
+    if((a.type === 'exclusion' || a.type === 'visibility') && a.options && a.options.length && !previewState.activeVisibility[a.id]){
+      const defaultOpt = a.options.find(o => o.isDefault) || a.options[0];
+      previewState.activeVisibility[a.id] = defaultOpt.id;
+    }
+    if(a.type === 'mobiliario' && a.configs && a.configs.length && previewState.activeConfig[a.id] === undefined){
+      previewState.activeConfig[a.id] = 0;
+    }
+  });
+
+  // Calculate pricing upgrades
+  attrs.forEach(a => {
+    if((a.type === 'exclusion' || a.type === 'visibility') && a.options){
+      const activeOptId = previewState.activeVisibility[a.id];
+      const opt = a.options.find(o => o.id === activeOptId);
+      if(opt && opt.priceOn && opt.price){
+        upgradePrice += parseFloat(opt.price);
+      }
+    }
+  });
+
+  wrap.innerHTML = `
+    <div class="sfHeader">
+      <h3>${esc(currentProject.name)}</h3>
+      <p>${esc(currentProject.desc || 'Customize finishes, interior furniture, and hardware options below.')}</p>
+    </div>
+    <div id="sfSectionsList"></div>
+    <div class="sfSummaryBox">
+      <div class="sfPriceRow"><span>Base Pod Price</span><span>$${basePrice.toLocaleString()}</span></div>
+      <div class="sfPriceRow"><span>Custom Upgrades</span><span style="color:var(--green)">+$${upgradePrice.toLocaleString()}</span></div>
+      <div class="sfTotalRow"><span>Estimated Total</span><span style="color:var(--accent)">$${(basePrice + upgradePrice).toLocaleString()}</span></div>
+      <div class="btn-row" style="margin-top:12px">
+        <button id="sfExportBtn" class="btn primary" style="flex:1">Export Storefront JSON</button>
+      </div>
+    </div>`;
+
+  el.appendChild(wrap);
+  const list = wrap.querySelector('#sfSectionsList');
+
+  if(!attrs.length){
+    list.innerHTML = `
+      <div class="empty" style="padding:20px 10px">
+        <div style="font-size:24px;margin-bottom:6px">⚙️</div>
+        <b>No configurable attributes yet.</b><br/>
+        Switch back to <b>Edit Mode</b> to assign finishes, visibility toggles, or furniture layouts.
+      </div>`;
+    return;
+  }
+
+  attrs.forEach(a => {
+    const sec = document.createElement('div'); sec.className = 'sfSection';
+    
+    if(a.type === 'finish'){
+      sec.innerHTML = `
+        <div class="sfSectionTitle"><span>🎨 ${esc(a.name)}</span></div>
+        <div class="sfSectionCopy">${esc(a.copy || 'Select a material finish option')}</div>
+        <div class="swatchGrid" id="sw_${a.id}"></div>`;
+      
+      const grid = sec.querySelector(`#sw_${a.id}`);
+      (a.options || []).forEach(fin => {
+        const sw = document.createElement('div');
+        const isActive = previewState.activeFinishes[a.id] === fin.id;
+        sw.className = 'swatchCard' + (isActive ? ' active' : '');
+        
+        const dotColor = fin.channels && fin.channels.albedo && fin.channels.albedo.color ? fin.channels.albedo.color : '#2563eb';
+        sw.innerHTML = `
+          <div class="swatchCircle" style="background:${dotColor}"></div>
+          <span style="overflow:hidden;text-overflow:ellipsis;width:100%">${esc(fin.name)}</span>`;
+        
+        sw.addEventListener('click', () => {
+          previewState.activeFinishes[a.id] = fin.id;
+          applyFinishInPreview(a, fin);
+          renderStorefrontPreview();
+        });
+        grid.appendChild(sw);
+      });
+    } else if(a.type === 'exclusion' || a.type === 'visibility'){
+      sec.innerHTML = `
+        <div class="sfSectionTitle"><span>⚡ ${esc(a.name)}</span></div>
+        <div class="sfSectionCopy">${esc(a.copy || 'Select one option (Radio buttons — only the selected component is shown)')}</div>
+        <div id="vis_${a.id}"></div>`;
+      
+      const vBox = sec.querySelector(`#vis_${a.id}`);
+      (a.options || []).forEach(opt => {
+        const isActive = previewState.activeVisibility[a.id] === opt.id;
+        const vCard = document.createElement('label');
+        vCard.className = 'radioOptionCard' + (isActive ? ' active' : '');
+        
+        const targetDesc = opt.meshName || opt.targetMesh || a.targetName || 'None';
+        vCard.innerHTML = `
+          <div class="radioLabelWrap">
+            <input type="radio" name="sf_vis_${a.id}" value="${opt.id}" ${isActive ? 'checked' : ''} />
+            <div>
+              <div style="font-weight:600">${esc(opt.name)}</div>
+              <div style="font-size:10px;color:var(--muted)">3D Mesh: ${esc(targetDesc)}</div>
+            </div>
+          </div>
+          ${opt.priceOn && opt.price > 0 ? `<span class="priceTag">+$${Number(opt.price).toLocaleString()}</span>` : '<span style="font-size:11px;color:var(--muted)">Included</span>'}`;
+        
+        vCard.addEventListener('click', () => {
+          previewState.activeVisibility[a.id] = opt.id;
+          applyExclusionGroup3D(a, opt.id);
+          renderStorefrontPreview();
+        });
+        vBox.appendChild(vCard);
+      });
+    } else if(a.type === 'mobiliario'){
+      sec.innerHTML = `
+        <div class="sfSectionTitle"><span>🪑 ${esc(a.name)}</span></div>
+        <div class="sfSectionCopy">${esc(a.copy || 'Select interior layout configuration — switches entire furniture set')}</div>
+        <div class="btn-row" id="cfg_${a.id}"></div>`;
+      
+      const cBox = sec.querySelector(`#cfg_${a.id}`);
+      (a.configs || []).forEach((cfg, ci) => {
+        const isActive = previewState.activeConfig[a.id] === ci;
+        const cBtn = document.createElement('button');
+        cBtn.className = 'btn small' + (isActive ? ' primary' : '');
+        cBtn.style.flex = '1';
+        cBtn.textContent = cfg.name;
+        cBtn.addEventListener('click', () => {
+          previewState.activeConfig[a.id] = ci;
+          applyFurnitureInPreview(a, cfg);
+          renderStorefrontPreview();
+        });
+        cBox.appendChild(cBtn);
+      });
+    }
+
+    list.appendChild(sec);
+  });
+
+  wrap.querySelector('#sfExportBtn').addEventListener('click', exportConfig);
+}
+
+/* Live 3D Material / Geometry Application in Storefront Preview */
+function applyFinishInPreview(attr, fin){
+  if(!currentModel) return;
+  const target = currentModel.userData.parts.get(attr.targetName) || currentModel;
+  target.traverse(m => {
+    if(m.isMesh && !m.userData.isHelper){
+      const ch = fin.channels;
+      if(!m.userData._origMat) m.userData._origMat = m.material;
+      const newMat = m.userData._origMat.clone();
+      newMat.color.set(ch.albedo.mode === 'color' ? ('#' + ch.albedo.color.replace('#', '')) : 0xffffff);
+      newMat.roughness = ch.roughness.mode === 'value' ? (ch.roughness.value !== undefined ? ch.roughness.value : 0.5) : 0.5;
+      newMat.metalness = ch.metalness.mode === 'value' ? (ch.metalness.value !== undefined ? ch.metalness.value : 0) : 0;
+      newMat.transparent = true;
+      newMat.opacity = ch.alpha.value !== undefined ? clamp(ch.alpha.value, 0, 1) : 1;
+      
+      if(ch.roughness.texture) newMat.roughnessMap = new THREE.TextureLoader().load(ch.roughness.texture);
+      if(ch.metalness.texture) newMat.metalnessMap = new THREE.TextureLoader().load(ch.metalness.texture);
+      if(ch.normal.texture) newMat.normalMap = new THREE.TextureLoader().load(ch.normal.texture);
+      if(ch.albedo.texture) newMat.map = new THREE.TextureLoader().load(ch.albedo.texture);
+      newMat.needsUpdate = true;
+      m.material = newMat;
+    }
+  });
+}
+
+/* Mutually Exclusive Mobiliario: Clears all previous furniture and places only the active layout */
+function applyFurnitureInPreview(attr, cfg){
+  if(!currentModel) return;
+  const host = currentModel.userData.parts.get('Seating Bundle') || currentModel;
+  
+  // 1. Remove ALL existing furniture instances across the entire pod model
+  const toRemove = [];
+  currentModel.traverse(o => {
+    if(o.userData && o.userData.isFurniture) toRemove.push(o);
+  });
+  toRemove.forEach(o => {
+    if(o.parent) o.parent.remove(o);
+  });
+
+  // 2. Instance and place only the furniture for the selected configuration
+  (cfg.furniture || []).forEach(f => {
+    placeFurniture(host, f.fi, f.pos, f.scale, {ry: f.rot || 0});
+  });
+}
+
+/* ============================================================
+   FINISH ATTRIBUTE EDITOR (Edit Mode)
+============================================================ */
+function editFinishAttr(attrId){
+  const attr=(currentProject.attributes||[]).find(a=>a.id===attrId);
+  if(!attr) return;
+  const el=$('propertiesContainer'); el.innerHTML='';
+  const wrap=document.createElement('div'); wrap.id='nodeProps';
+  wrap.innerHTML=`<div class="panel-title" style="padding-bottom:8px">✏ Finish: <span style="color:var(--text);text-transform:none">${esc(attr.name)}</span></div>
+    <div style="padding:0 14px">
+      <div class="np-row"><label>Display Name</label><input type="text" id="finName" class="select-like" value="${esc(attr.name)}"/></div>
+      <div class="np-row"><label>Copy / Short Description</label>
+        <textarea id="finCopy" rows="2" class="select-like" placeholder="Shown to the customer in the configurator">${esc(attr.copy||'')}</textarea></div>
+      
+      <!-- Material Preset Bar -->
+      <div class="presetBar">
+        <div class="presetTitle">⚡ Quick Material Presets</div>
+        <div class="presetList">
+          ${MATERIAL_PRESETS.map(p=>`<button class="presetChip" data-preset="${esc(p.name)}"><span class="presetDot" style="background:${p.dot}"></span>${esc(p.name)}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="btn-row"><button id="addFinish" class="btn primary small">＋ Add Blank Finish</button></div>
+      <div class="finishList" id="finList"></div>
+      <div class="btn-row" style="margin-top:16px"><button id="doneFin" class="btn">← Back to Properties</button></div>
+    </div>`;
+  el.appendChild(wrap);
+
+  wrap.querySelector('#finName').addEventListener('change',e=>{attr.name=e.target.value;save();});
+  wrap.querySelector('#finCopy').addEventListener('change',e=>{attr.copy=e.target.value;save();});
+  wrap.querySelector('#addFinish').addEventListener('click',()=>{attr.options.push(newFinish());save();drawFinList();});
+  wrap.querySelector('#doneFin').addEventListener('click',()=>renderProperties());
+
+  wrap.querySelectorAll('[data-preset]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const p = MATERIAL_PRESETS.find(x=>x.name===btn.dataset.preset);
+      if(p){
+        attr.options.push(newFinish(p.name, p));
+        save(); drawFinList(); toast('Added preset: '+p.name);
+      }
+    });
+  });
+
+  function drawFinList(){
+    const list=wrap.querySelector('#finList'); list.innerHTML='';
+    if(!attr.options.length){ list.innerHTML='<div style="color:var(--muted);font-size:12px">No finishes yet. Click a preset above or add a blank finish.</div>'; return; }
+    attr.options.forEach((fin,fi)=>{
+      const card=document.createElement('div'); card.className='finCard';
+      card.innerHTML=`
+        <div class="head">
+          <input type="text" class="select-like" value="${esc(fin.name)}" data-nm="1" style="width:auto;min-width:120px;font-weight:600"/>
+          <div>
+            <button class="btn small primary" data-use="${fin.id}" title="Apply to selected component">Apply</button>
+            <button class="btn small danger" data-del="${fin.id}">✕</button>
+          </div>
+        </div>
+        ${channelRow('Albedo (Base Color)',fin,'albedo','color',['color','texture'])}
+        ${channelRow('Roughness',fin,'roughness','value',['value','texture'])}
+        ${channelRow('Metalness',fin,'metalness','value',['value','texture'])}
+        ${channelRow('Normal Map',fin,'normal','texture',['texture'])}
+        ${channelRow('Opacity (Alpha)',fin,'alpha','value',['value'])}`;
+      card.querySelector('[data-nm]').addEventListener('input',e=>{fin.name=e.target.value;save();});
+      card.querySelector('[data-use]').addEventListener('click',()=>applyFinishToNode(attr,fin));
+      card.querySelector('[data-del]').addEventListener('click',()=>{attr.options.splice(fi,1);save();drawFinList();});
+      list.appendChild(card);
+      bindChannelControls(card,fin);
+    });
+  }
+  drawFinList();
+}
+
+function channelRow(label,fin,key,mode,modes){
+  const ch=fin.channels[key];
+  return `<div class="ch"><span>${label}
+      ${modes.length>1?`<span class="chipmode" style="margin-left:4px">
+        ${modes.map(m=>`<span class="chip ${ch.mode===m?'on':''}" data-ck="${key}" data-mode="${m}">${m}</span>`).join('')}
+      </span>`:''}
+    </span>
+    <span class="mode" data-cv="${key}">
+      ${renderChannelInput(key,ch,ch.mode||mode)}
+    </span></div>`;
+}
+
+function renderChannelInput(key,ch,mode){
+  if((key==='albedo'||key==='roughness'||key==='metalness') && mode==='texture'){
+    return `<button class="chip" data-upload="${key}">Upload Texture</button>`;
+  }
+  if(key==='albedo'){
+    return `<input type="color" value="${ch.color||'#d8dee6'}" data-val="${key}"/>`;
+  }
+  if(key==='roughness'||key==='metalness'||key==='alpha'){
+    const step=key==='alpha'?0.05:0.01;
+    return `<input type="range" min="0" max="1" step="${step}" value="${ch.value!==undefined?ch.value:0.5}" data-val="${key}" style="width:78px"/> <span data-badge="${key}">${Number(ch.value!==undefined?ch.value:(key==='alpha'?1:0.5)).toFixed(2)}</span>`;
+  }
+  if(key==='normal'){
+    return `<button class="chip" data-upload="${key}">Upload Normal</button>`;
+  }
+  return '';
+}
+
+function bindChannelControls(card,fin){
+  card.querySelectorAll('[data-val]').forEach(inp=>{
+    inp.addEventListener('input',e=>{
+      const k=e.target.dataset.val;
+      if(k==='albedo') fin.channels.albedo.color=e.target.value;
+      else {
+        fin.channels[k].value=parseFloat(e.target.value);
+        const b=card.querySelector('[data-badge="'+k+'"]'); if(b)b.textContent=Number(e.target.value).toFixed(2);
+      }
+      save();
+    });
+  });
+  card.querySelectorAll('[data-mode]').forEach(chip=>{
+    chip.addEventListener('click',()=>{
+      const k=chip.dataset.ck; const m=chip.dataset.mode;
+      fin.channels[k].mode=m; save();
+      const cv=card.querySelector('[data-cv="'+k+'"]');
+      cv.innerHTML=renderChannelInput(k,fin.channels[k],m);
+      bindChannelControls(card,fin);
+    });
+  });
+  card.querySelectorAll('[data-upload]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const k=btn.dataset.upload;
+      const infile=document.createElement('input'); infile.type='file'; infile.accept='image/*';
+      infile.onchange=()=>{
+        const f=infile.files[0]; if(!f)return;
+        const r=new FileReader(); r.onload=ev=>{
+          fin.channels[k].texture=ev.target.result; save();
+          toast(k+' texture loaded: '+f.name);
+        }; r.readAsDataURL(f);
+      };
+      infile.click();
+    });
+  });
+}
+
+function applyFinishToNode(attr,fin){
+  if(!selectedNode) { toast('Select a component first'); return; }
+  const obj=selectedNode.object;
+  if(!obj){ toast('Please select a valid component'); return; }
+  
+  obj.traverse(m=>{
+    if(m.isMesh && !m.userData.isHelper){
+      const ch=fin.channels;
+      if(!m.userData._origMat) m.userData._origMat = m.material;
+      const newMat = m.material.clone();
+      newMat.color.set(ch.albedo.mode==='color'?('#'+ch.albedo.color.replace('#','')):0xffffff);
+      newMat.roughness=ch.roughness.mode==='value'?(ch.roughness.value!==undefined?ch.roughness.value:0.5):0.5;
+      newMat.metalness=ch.metalness.mode==='value'?(ch.metalness.value!==undefined?ch.metalness.value:0):0;
+      newMat.transparent=true;
+      newMat.opacity=ch.alpha.value!==undefined?clamp(ch.alpha.value,0,1):1;
+      
+      if(ch.roughness.texture){ newMat.roughnessMap=new THREE.TextureLoader().load(ch.roughness.texture); }
+      if(ch.metalness.texture){ newMat.metalnessMap=new THREE.TextureLoader().load(ch.metalness.texture); }
+      if(ch.normal.texture){ newMat.normalMap=new THREE.TextureLoader().load(ch.normal.texture); }
+      if(ch.albedo.texture){ newMat.map=new THREE.TextureLoader().load(ch.albedo.texture); }
+      newMat.needsUpdate=true;
+      m.material=newMat;
+      m.userData._origMat=newMat;
+    }
+  });
+  save(); toast('Finish "'+fin.name+'" applied to '+selectedNode.name);
+}
+
+/* ============================================================
+   MUTUAL EXCLUSION GROUP & MOBILIARIO OPTIONS EDITOR
+============================================================ */
+function editOptionsAttr(attrId){
+  const attr=(currentProject.attributes||[]).find(a=>a.id===attrId);
+  if(!attr) return;
+  const el=$('propertiesContainer'); el.innerHTML='';
+  const wrap=document.createElement('div'); wrap.id='nodeProps';
+  
+  const isExclusion = (attr.type === 'exclusion' || attr.type === 'visibility');
+  attr.type = isExclusion ? 'exclusion' : attr.type;
+
+  wrap.innerHTML=`<div class="panel-title" style="padding-bottom:8px">✏ ${isExclusion ? '⚡ Mutual Exclusion Group (Radio Variants)' : '🪑 Mobiliario'}: <span style="color:var(--text);text-transform:none">${esc(attr.name)}</span></div>
+    <div style="padding:0 14px">
+      <div class="np-row"><label>Group Display Name</label><input type="text" id="oName" class="select-like" value="${esc(attr.name)}"/></div>
+      <div class="np-row"><label>Host Component</label><div class="np-value" style="color:var(--accent)">🎯 ${esc(attr.targetName||'—')}</div></div>
+      <div class="np-row"><label>Description / Marketing Copy</label><textarea id="oCopy" rows="2" class="select-like">${esc(attr.copy||'')}</textarea></div>
+      <div class="btn-row"><button id="addOpt" class="btn primary small">${attr.type==='mobiliario'?'＋ Add Configuration':'＋ Add Variant Option'}</button></div>
+      <div class="attrList" id="optList" style="margin-top:10px"></div>
+      <div class="btn-row" style="margin-top:16px">
+        <button id="saveOpt" class="btn">← Back to Properties</button>
+      </div>
+    </div>`;
+  el.appendChild(wrap);
+  const host = attr.type==='mobiliario'? (currentModel.userData.parts.get('Seating Bundle')||currentModel) : (selectedNode?selectedNode.object:currentModel);
+  const allParts = getAllPartNames();
+
+  wrap.querySelector('#oName').addEventListener('change',e=>{attr.name=e.target.value;save();});
+  wrap.querySelector('#oCopy').addEventListener('change',e=>{attr.copy=e.target.value;save();});
+  wrap.querySelector('#addOpt').addEventListener('click',()=>{
+    if(attr.type==='mobiliario'){
+      attr.configs.push({id:uid('cfg'),name:'Config '+(attr.configs.length+1),furniture:[]});
+      attr.activeConfig=attr.configs.length-1;
+    } else {
+      attr.options.push({
+        id:uid('opt'),
+        name:'Variant '+(attr.options.length+1),
+        meshName:'',
+        isDefault:false,
+        priceOn:false,
+        price:0
+      });
+    }
+    save(); drawOptions();
+  });
+  wrap.querySelector('#saveOpt').addEventListener('click',()=>renderProperties());
+
+  function insertFurnitureRow(pos,fi,scale){
+    const inst=placeFurniture(host,fi,[pos?pos[0]:0,pos?pos[1]:0],scale||0.8);
+    const cfg=attr.configs[attr.activeConfig];
+    cfg.furniture.push({
+      id: uid('furn'),
+      fi,
+      pos: [inst ? inst.position.x : 0, inst ? inst.position.z : 0],
+      rot: 0,
+      scale: inst ? inst.scale.x : 0.8,
+      editableFinish: false
+    });
+    save(); drawOptions(); centerCamera(currentModel);
+  }
+
+  function drawOptions(){
+    const list=wrap.querySelector('#optList'); list.innerHTML='';
+    if(attr.type!=='mobiliario' && !attr.options.length){ list.innerHTML='<div style="color:var(--muted);font-size:12px">No options yet.</div>'; return; }
+    
+    if(attr.type==='mobiliario'){
+      const cfg=attr.configs[attr.activeConfig];
+      const cfgBar=document.createElement('div'); cfgBar.style.cssText='margin-bottom:8px';
+      const cLbl=document.createElement('div'); cLbl.style.cssText='font-size:11px;color:var(--muted);margin-bottom:5px';
+      cLbl.textContent='Configurations — end user picks one layout';
+      const chips=document.createElement('div'); chips.className='btn-row';
+      attr.configs.forEach((c,ci)=>{
+        if(ci===attr.activeConfig){
+          const nm=document.createElement('input'); nm.className='small-input'; nm.style.width='92px'; nm.value=c.name;
+          nm.addEventListener('change',e=>{c.name=e.target.value||c.name;save();drawOptions();});
+          chips.appendChild(nm);
+        } else {
+          const ch=document.createElement('button'); ch.className='chip'; ch.textContent=c.name;
+          ch.addEventListener('click',()=>{attr.activeConfig=ci;save();drawOptions();});
+          chips.appendChild(ch);
+        }
+      });
+      cfgBar.appendChild(cLbl); cfgBar.appendChild(chips);
+      list.appendChild(cfgBar);
+
+      const box=document.createElement('div'); box.className='furnInst';
+      box.innerHTML='<div style="font-size:12px;color:var(--accent);font-weight:600;margin-bottom:6px">Furniture in &quot;'+esc(cfg.name)+'&quot; (from shared library)</div><div id="furnList"></div>';
+      list.appendChild(box);
+      const fl=box.querySelector('#furnList');
+      const drawFL=()=>{
+        fl.innerHTML='';
+        if(!cfg.furniture.length){ fl.innerHTML='<div style="color:var(--muted);font-size:11px">No furniture placed yet — add from library below.</div>'; }
+        cfg.furniture.forEach((f,fi)=>{
+          const fd=document.createElement('div'); fd.className='furnInst'; fd.style.background='var(--panel)';
+          const spec=FURN_LIBRARY.find(x=>x.id===f.fi);
+          fd.innerHTML=`
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+              <b>🪑 ${esc(spec?spec.name:f.fi)}</b>
+              <button class="btn small danger" data-rm="${f.id}">✕</button>
+            </div>
+            <div class="furnControlBox">
+              <div class="furnControlRow">
+                <label>Pos X:</label>
+                <input type="range" min="-2" max="2" step="0.05" value="${f.pos[0]}" data-px="${f.id}">
+                <span style="width:30px;font-size:10px">${Number(f.pos[0]).toFixed(2)}</span>
+              </div>
+              <div class="furnControlRow">
+                <label>Pos Z:</label>
+                <input type="range" min="-2" max="2" step="0.05" value="${f.pos[1]}" data-pz="${f.id}">
+                <span style="width:30px;font-size:10px">${Number(f.pos[1]).toFixed(2)}</span>
+              </div>
+              <div class="furnControlRow">
+                <label>Rot Y:</label>
+                <input type="range" min="0" max="6.28" step="0.1" value="${f.rot||0}" data-ry="${f.id}">
+                <span style="width:30px;font-size:10px">${Math.round(((f.rot||0)*180)/Math.PI)}°</span>
+              </div>
+              <div class="furnControlRow">
+                <label>Scale:</label>
+                <input type="range" min="0.3" max="1.5" step="0.05" value="${f.scale||0.8}" data-sc="${f.id}">
+                <span style="width:30px;font-size:10px">${Number(f.scale||0.8).toFixed(2)}</span>
+              </div>
+            </div>
+            <div class="opt-row" style="margin-top:6px;border:none">
+              <span class="toggleWrap" style="font-size:11px">Editable finish in configurator
+                <label class="switch"><input type="checkbox" data-efin="${f.id}" ${f.editableFinish?'checked':''}><span class="slider"></span></label></span>
+            </div>`;
+          
+          fd.querySelector('[data-rm]').addEventListener('click',()=>{cfg.furniture.splice(fi,1);save();drawFL();});
+          fd.querySelector('[data-efin]').addEventListener('change',e=>{f.editableFinish=e.target.checked;save();});
+          
+          fd.querySelector('[data-px]').addEventListener('input',e=>{
+            f.pos[0]=parseFloat(e.target.value); save();
+            fd.querySelector('[data-px] ~ span').textContent=Number(f.pos[0]).toFixed(2);
+            updateLiveFurniture(host, f);
+          });
+          fd.querySelector('[data-pz]').addEventListener('input',e=>{
+            f.pos[1]=parseFloat(e.target.value); save();
+            fd.querySelector('[data-pz] ~ span').textContent=Number(f.pos[1]).toFixed(2);
+            updateLiveFurniture(host, f);
+          });
+          fd.querySelector('[data-ry]').addEventListener('input',e=>{
+            f.rot=parseFloat(e.target.value); save();
+            fd.querySelector('[data-ry] ~ span').textContent=Math.round(((f.rot)*180)/Math.PI)+'°';
+            updateLiveFurniture(host, f);
+          });
+          fd.querySelector('[data-sc]').addEventListener('input',e=>{
+            f.scale=parseFloat(e.target.value); save();
+            fd.querySelector('[data-sc] ~ span').textContent=Number(f.scale).toFixed(2);
+            updateLiveFurniture(host, f);
+          });
+
+          fl.appendChild(fd);
+        });
+      };
+      drawFL();
+
+      const pick=document.createElement('div'); pick.style.marginTop='8px';
+      pick.innerHTML='<label style="font-size:11px;color:var(--muted)">＋ Add From Shared Library</label>'
+        +'<div class="btn-row" style="margin-top:6px">'+FURN_LIBRARY.map(s=>`<button class="chip" data-add="${s.id}">${s.name}</button>`).join('')+'</div>';
+      pick.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()=>insertFurnitureRow(null,b.dataset.add,0.8)));
+      list.appendChild(pick);
+      return;
+    }
+
+    /* MUTUAL EXCLUSION GROUP VARIANT OPTIONS (Radio Groups in Editor & 3D Tester) */
+    attr.options.forEach((o,i)=>{
+      const isDef = !!o.isDefault;
+      const od=document.createElement('div');
+      od.className='attr' + (isDef ? ' attr-vis-visible' : ' attr-vis-hidden');
+      od.style.marginBottom='10px';
+
+      const currentMesh = o.meshName || o.targetMesh || (isDef ? attr.targetName : '');
+
+      od.innerHTML=`
+        <div class="top">
+          <div style="display:flex;align-items:center;gap:6px">
+            <input type="text" class="select-like" value="${esc(o.name)}" data-nm="${o.id}" style="width:auto;min-width:140px;font-weight:600"/> 
+            ${isDef ? '<span class="statusBadgeVisible">🟢 Default Active (Visible)</span>' : '<span class="statusBadgeHidden">🔴 Inactive (Hidden)</span>'}
+          </div>
+          <div>
+            <button class="btn small primary" data-test3d="${o.id}" title="Test viewing this variant exclusively in 3D right now">👁️ View in 3D</button>
+            <button class="btn small danger" data-del="${o.id}">✕</button>
+          </div>
+        </div>
+        
+        <div class="opt-row">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);font-weight:600">
+            <input type="radio" name="attr_default_${attr.id}" data-setdefault="${o.id}" ${isDef ? 'checked' : ''} style="accent-color:var(--accent);width:15px;height:15px"/>
+            Set as Default Starting Variant
+          </label>
+        </div>
+
+        <div class="opt-row">
+          <span>3D Mesh Component</span>
+          <select data-tmesh="${o.id}" class="select-like" style="font-size:12px;padding:5px 8px">
+            <option value="">-- Select 3D Mesh in Pod --</option>
+            <option value="__none__" ${currentMesh==='__none__'?'selected':''}>∅ None (Hides all variants in group)</option>
+            ${allParts.map(p=>`<option value="${esc(p)}" ${currentMesh===p?'selected':''}>${esc(p)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="opt-row">
+          <span>Price Upgrade</span>
+          <span class="toggleWrap"><label class="switch"><input type="checkbox" data-priceon="${o.id}" ${o.priceOn?'checked':''}/><span class="slider"></span></label> Applied
+          <input class="small-input" type="number" min="0" step="10" value="${o.price||0}" data-price="${o.id}" ${o.priceOn?'':'disabled'} /> $</span>
+        </div>`;
+
+      od.querySelector('[data-nm]').addEventListener('input',e=>{o.name=e.target.value;save();});
+      od.querySelector('[data-del]').addEventListener('click',()=>{attr.options.splice(i,1);save();drawOptions();});
+      
+      od.querySelector(`[data-setdefault="${o.id}"]`).addEventListener('change',e=>{
+        if(e.target.checked){
+          attr.options.forEach(opt=>{
+            opt.isDefault = (opt.id === o.id);
+          });
+          save();
+          applyExclusionGroup3D(attr, o.id);
+          drawOptions();
+        }
+      });
+
+      od.querySelector(`[data-tmesh="${o.id}"]`).addEventListener('change',e=>{
+        o.meshName = e.target.value;
+        o.targetMesh = e.target.value;
+        save();
+        applyExclusionGroup3D(attr, o.id);
+      });
+
+      od.querySelector(`[data-test3d="${o.id}"]`).addEventListener('click',()=>{
+        applyExclusionGroup3D(attr, o.id);
+        toast(`Viewing ${o.name} in 3D`);
+      });
+      
+      const tog=od.querySelector('[data-priceon]'); const pr=od.querySelector('[data-price]');
+      tog.addEventListener('change',e=>{o.priceOn=e.target.checked; pr.disabled=!e.target.checked; save();});
+      pr.addEventListener('input',e=>{o.price=parseFloat(e.target.value)||0;save();});
+
+      list.appendChild(od);
+    });
+  }
+  drawOptions();
+}
+
+function updateLiveFurniture(host, f){
+  host.traverse(o=>{
+    if(o.userData && o.userData.furnId===f.fi){
+      o.position.set(f.pos[0], 0, f.pos[1]);
+      if(f.rot!==undefined) o.rotation.y=f.rot;
+      if(f.scale) o.scale.setScalar(f.scale);
+    }
+  });
+}
+
+/* ============================================================
+   FINAL VIEW TAB (HTML5 Drag & Drop Reordering)
+============================================================ */
+let draggedIndex = null;
+
+function renderFinal(){
+  const el=$('propertiesContainer'); el.innerHTML='';
+  if(!currentProject){ el.innerHTML='<div class="empty">No project</div>'; return; }
+  const attrs=currentProject.attributes||[];
+  const wrap=document.createElement('div'); wrap.id='nodeProps';
+  const head=document.createElement('div'); head.className='panel-title'; head.innerHTML='Final View — End-User Configurator Schema';
+  wrap.appendChild(head);
+  const notes=document.createElement('div'); notes.style.cssText='padding:0 14px 10px;color:var(--muted);font-size:12px';
+  notes.textContent='Drag & drop or use arrows to reorder how options appear in the storefront configurator.';
+  wrap.appendChild(notes);
+  const list=document.createElement('div'); list.className='orderList'; list.style.cssText='padding:0 14px';
+  
+  if(!attrs.length){
+    list.innerHTML='<div style="color:var(--muted);font-size:12px">No attributes assigned yet. Select parts in the Outline above to assign options.</div>';
+  }
+
+  attrs.forEach((a,i)=>{
+    const it=document.createElement('div');
+    it.className='orderItem';
+    it.draggable=true;
+    it.dataset.index=i;
+    it.innerHTML=`<span class="dragHandle" title="Drag to reorder">⠿</span>
+      <div style="flex:1;min-width:0">
+        <input type="text" class="select-like" value="${esc(a.name)}" data-anm="${a.id}" style="margin-bottom:4px;font-weight:600"/>
+        <input type="text" class="select-like" value="${esc(a.copy||'')}" data-acpy="${a.id}" placeholder="Marketing description shown to user" style="font-size:12px"/>
+      </div>
+      <span class="tp">${a.type}</span>
+      <button class="reorderBtn" data-up="${i}" title="Move up" ${i===0?'disabled style="opacity:.3"':''}>↑</button>
+      <button class="reorderBtn" data-dn="${i}" title="Move down" ${i===attrs.length-1?'disabled style="opacity:.3"':''}>↓</button>`;
+
+    it.querySelector('[data-anm]').addEventListener('input',e=>{a.name=e.target.value;save();});
+    it.querySelector('[data-acpy]').addEventListener('input',e=>{a.copy=e.target.value;save();});
+    it.querySelector('[data-up]').addEventListener('click',()=>{move(attrs,i,i-1);save();renderFinal();});
+    it.querySelector('[data-dn]').addEventListener('click',()=>{move(attrs,i,i+1);save();renderFinal();});
+
+    // HTML5 Drag & Drop events
+    it.addEventListener('dragstart',e=>{
+      draggedIndex=i;
+      it.classList.add('dragging');
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain', i);
+    });
+    it.addEventListener('dragend',()=>{
+      draggedIndex=null;
+      document.querySelectorAll('.orderItem').forEach(item=>item.classList.remove('dragging','drag-over-top','drag-over-bottom'));
+    });
+    it.addEventListener('dragover',e=>{
+      e.preventDefault();
+      if(draggedIndex===null || draggedIndex===i) return;
+      const rect=it.getBoundingClientRect();
+      const mid=rect.top + rect.height/2;
+      it.classList.toggle('drag-over-top', e.clientY < mid);
+      it.classList.toggle('drag-over-bottom', e.clientY >= mid);
+    });
+    it.addEventListener('dragleave',()=>{
+      it.classList.remove('drag-over-top','drag-over-bottom');
+    });
+    it.addEventListener('drop',e=>{
+      e.preventDefault();
+      it.classList.remove('drag-over-top','drag-over-bottom');
+      if(draggedIndex===null || draggedIndex===i) return;
+      const targetIndex = e.clientY < (it.getBoundingClientRect().top + it.offsetHeight/2) ? i : i + 1;
+      const [removed] = attrs.splice(draggedIndex, 1);
+      const insertAt = draggedIndex < targetIndex ? targetIndex - 1 : targetIndex;
+      attrs.splice(clamp(insertAt, 0, attrs.length), 0, removed);
+      save();
+      renderFinal();
+    });
+
+    list.appendChild(it);
+  });
+  wrap.appendChild(list);
+  const back=document.createElement('div'); back.className='btn-row'; back.style.padding='14px';
+  back.innerHTML=`
+    <button id="backFromFinal" class="btn">← Back to Root Properties</button>
+    <button id="testFinalPreview" class="btn primary">👁️ Test in Storefront Preview</button>`;
+  wrap.appendChild(back);
+  el.appendChild(wrap);
+  wrap.querySelector('#backFromFinal').addEventListener('click',()=>renderProperties());
+  wrap.querySelector('#testFinalPreview').addEventListener('click',()=>setAppMode('preview'));
+}
+function move(arr,from,to){ const tmp=arr[from];arr.splice(from,1);arr.splice(clamp(to,0,arr.length),0,tmp); }
+
+/* ============================================================
+   EXPORT / PERSIST (Canonical v2 Schema)
+============================================================ */
+function save(){ localStorage.setItem('zenspace_projects_v2',JSON.stringify(projects)); }
+function exportConfig(){
+  if(!currentProject) return;
+  const canonicalData={
+    "$schema": "https://zenspace.io/schemas/configurator-v2.json",
+    "projectId": currentProject.id,
+    "productName": currentProject.name,
+    "modelSource": currentProject.modelName || 'Event.glb',
+    "status": currentProject.active !== false ? "active" : "inactive",
+    "description": currentProject.desc || "",
+    "updatedAt": new Date().toISOString(),
+    "attributes": (currentProject.attributes || []).map((a, idx) => ({
+      "id": a.id,
+      "order": idx + 1,
+      "name": a.name,
+      "copy": a.copy || "",
+      "type": a.type,
+      "targetNode": a.targetName || "root",
+      "options": a.options || [],
+      "configs": a.configs || []
+    }))
+  };
+  const blob=new Blob([JSON.stringify(canonicalData,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(currentProject.name||'zenspace_config').replace(/\s+/g,'_').toLowerCase()+'.json'; a.click();
+  toast('Config exported successfully!');
+}
+
+/* ============================================================
+   INIT & BOOT
+============================================================ */
+function boot(){
+  if(location.protocol==='file:'){
+    document.getElementById('screenProjects').innerHTML=`
+      <div style="max-width:560px;margin:80px auto;text-align:center;background:var(--panel);border:1px solid var(--red);border-radius:12px;padding:32px">
+        <h2 style="color:var(--red);margin-bottom:12px">⚠ Cannot load 3D models from file://</h2>
+        <p style="color:var(--muted);line-height:1.6">This app needs to run over HTTP to load GLB assets and IndexedDB.<br/>
+        Open it via the local server instead:</p>
+        <p style="margin:16px 0"><code style="background:var(--panel2);padding:8px 14px;border-radius:6px;font-size:15px">http://localhost:8765</code></p>
+        <p style="color:var(--muted);font-size:12px">Server: <code>node serve.js</code> in the prototipo folder</p>
+      </div>`;
+    return;
+  }
+  renderProjects();
+  $('openProjectsBtn').addEventListener('click',()=>showScreen('projects'));
+  $('exportBtn').addEventListener('click',exportConfig);
+  $('modeEditBtn').addEventListener('click',()=>setAppMode('edit'));
+  $('modePreviewBtn').addEventListener('click',()=>setAppMode('preview'));
+
+  initThree($('threeCanvas'));
+  isReady=true;
+  
+  // Preload furniture and base pod assets
+  FURN_LIBRARY.forEach(f=>loadModel(f.glb).catch(e=>console.warn('preload fail',f.glb)));
+  loadModel('Event.glb').catch(e=>console.warn('preload fail Event.glb',e));
+}
+boot();
+</script>
+</body>
+</html>
